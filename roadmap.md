@@ -12,3 +12,9 @@
 - [x] Keep alerts, background mode and screen controls fixed at the bottom with content clearance.
 - [x] Move the friendlier investment disclaimer to information menu and alert pop-ups, not the main monitor.
 - [x] Verify mobile/desktop scrolling, controls, alerts and menu.
+
+## Mobile popup fix
+
+- [x] Reproduce missing popup with mobile notification restrictions.
+- [x] Isolate optional device effects so they cannot dismiss the on-screen alert or invalidate real quotes.
+- [x] Verify mobile popups with notification permission denied and granted-but-unsupported.

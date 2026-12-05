@@ -34,3 +34,4 @@ use the editor.
 - Keep shared navigation, support and risk disclosure in PulseNavigation, with separate company and system content routes, so the menu remains available across pages.
 - Render monitor action controls in a fixed, safe-area-aware bottom dock and reserve its height below scrolling content; the controls must remain reachable without obscuring charts or settings.
 - Keep alert popup presentation in PulseAlertPopup and reuse the compact information disclaimer there; market polling and signal rules stay in the existing route and market module.
+- Isolate optional sound, vibration and native notifications in the alert-feedback module and catch media-session failures; unsupported mobile APIs must never propagate into market polling or dismiss valid in-app alerts.

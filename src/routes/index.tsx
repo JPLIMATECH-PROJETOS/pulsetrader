@@ -11,6 +11,7 @@ import {
   type MarketQuote,
 } from "@/lib/pulsetrade-market";
 import { createSilentWavUrl, playAlertTone, stopAllAudio } from "@/lib/pulsetrade-audio";
+import { deliverAlertFeedback } from "@/lib/pulsetrade-alert-feedback";
 import {
   B3_ASSETS,
   CRYPTO_ASSETS,
@@ -217,13 +218,7 @@ function Index() {
         popupTimerRef.current = setTimeout(hidePopup, popupDurationRef.current);
       }
 
-      playAlertTone(side);
-      if ("vibrate" in navigator) {
-        navigator.vibrate(side === "BUY" ? [150, 80, 150] : [300, 100, 300]);
-      }
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification(title, { body: message });
-      }
+      deliverAlertFeedback(title, message, side);
     },
     [hidePopup],
   );
@@ -240,14 +235,18 @@ function Index() {
   const updateMediaSession = useCallback(
     (priceText: string) => {
       if (!("mediaSession" in navigator) || !bgEnabledRef.current) return;
-      const shortName = selectedAssetRef.current.replace("B3_", "");
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: `${shortName}: ${priceText}`,
-        artist: "PulseTrade - Setup Didi Index",
-        album: "Toque Pause para desligar",
-      });
-      navigator.mediaSession.setActionHandler("pause", stopBackgroundMode);
-      navigator.mediaSession.setActionHandler("stop", stopBackgroundMode);
+      try {
+        const shortName = selectedAssetRef.current.replace("B3_", "");
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `${shortName}: ${priceText}`,
+          artist: "PulseTrade - Setup Didi Index",
+          album: "Toque Pause para desligar",
+        });
+        navigator.mediaSession.setActionHandler("pause", stopBackgroundMode);
+        navigator.mediaSession.setActionHandler("stop", stopBackgroundMode);
+      } catch {
+        // Optional mobile media controls must not interrupt real market signals.
+      }
     },
     [stopBackgroundMode],
   );
