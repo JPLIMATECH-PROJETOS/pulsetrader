@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Activity, ChevronRight, Info, Mail, Menu, MessageCircle } from "lucide-react";
+import { Activity, ChevronRight, Info, Mail, Menu, MessageCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -119,6 +119,20 @@ export function PulseNavigation() {
                   Sobre o Sistema
                   <span className="block text-xs font-normal text-muted-foreground">
                     Indicadores, dados ao vivo e avisos
+                  </span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+              <Link
+                to="/privacidade"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 rounded-lg border border-border bg-card/40 p-4"
+              >
+                <ShieldCheck className="h-5 w-5 text-info" />
+                <span className="flex-1 text-sm font-semibold">
+                  Política de Privacidade
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    Como o app usa seus dados
                   </span>
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />

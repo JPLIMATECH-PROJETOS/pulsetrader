@@ -18,3 +18,15 @@
 - [x] Reproduce missing popup with mobile notification restrictions.
 - [x] Isolate optional device effects so they cannot dismiss the on-screen alert or invalidate real quotes.
 - [x] Verify mobile popups with notification permission denied and granted-but-unsupported.
+
+## Store publication prep
+
+- [x] Add PNG icon set, maskable icons, 1024 store icon and 1024x500 feature graphic.
+- [x] Complete the manifest for store packaging: id, category, PNG icons, shortcuts.
+- [x] Publish a public privacy policy page reachable from the menu.
+- [x] Serve the Android digital asset links file with the real SHA-256 fingerprint.
+- [x] Capture real store screenshots at App Store 6.9" and Google Play sizes.
+- [x] Write the step-by-step store submission guide for the owner.
+- [ ] Open Google Play Console (US$ 25) and Apple Developer Program (US$ 99/yr). Blocker: owner must pay and verify identity.
+- [ ] Generate the Android TWA package and submit to Play. Blocker: needs the Play account and the signing fingerprint.
+- [ ] Build and upload the iOS package. Blocker: no Mac available; needs a cloud macOS build service.

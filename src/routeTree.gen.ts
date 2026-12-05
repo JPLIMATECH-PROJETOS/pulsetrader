@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as EmpresaRouteImport } from './routes/empresa'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as SobreOSistemaRouteImport } from './routes/sobre-o-sistema'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const EmpresaRoute = EmpresaRouteImport.update({
   path: '/empresa',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SobreOSistemaRoute = SobreOSistemaRouteImport.update({
   id: '/sobre-o-sistema',
   path: '/sobre-o-sistema',
@@ -32,30 +38,34 @@ const SobreOSistemaRoute = SobreOSistemaRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/empresa': typeof EmpresaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/sobre-o-sistema': typeof SobreOSistemaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/empresa': typeof EmpresaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/sobre-o-sistema': typeof SobreOSistemaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/empresa': typeof EmpresaRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/sobre-o-sistema': typeof SobreOSistemaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/empresa' | '/sobre-o-sistema'
+  fullPaths: '/' | '/empresa' | '/privacidade' | '/sobre-o-sistema'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/empresa' | '/sobre-o-sistema'
-  id: '__root__' | '/' | '/empresa' | '/sobre-o-sistema'
+  to: '/' | '/empresa' | '/privacidade' | '/sobre-o-sistema'
+  id: '__root__' | '/' | '/empresa' | '/privacidade' | '/sobre-o-sistema'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   EmpresaRoute: typeof EmpresaRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   SobreOSistemaRoute: typeof SobreOSistemaRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmpresaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sobre-o-sistema': {
       id: '/sobre-o-sistema'
       path: '/sobre-o-sistema'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   EmpresaRoute: EmpresaRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   SobreOSistemaRoute: SobreOSistemaRoute,
 }
 export const routeTree = rootRouteImport
