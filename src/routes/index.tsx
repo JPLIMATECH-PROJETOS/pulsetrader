@@ -2,6 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { PulseCharts } from "@/components/PulseCharts";
+import { Button } from "@/components/ui/button";
+import { InvestmentWarning } from "@/components/PulseNavigation";
+import {
+  fetchMarketQuote,
+  isB3Weekend,
+  quoteState,
+  type MarketQuote,
+} from "@/lib/pulsetrade-market";
 import { createSilentWavUrl, playAlertTone, stopAllAudio } from "@/lib/pulsetrade-audio";
 import {
   B3_ASSETS,
@@ -38,12 +46,14 @@ export const Route = createFileRoute("/")({
       { title: "PulseTrade Alert - Mercado Completo & Didi Index" },
       {
         name: "description",
-        content: "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
+        content:
+          "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
       },
       { property: "og:title", content: "PulseTrade Alert - Mercado Completo & Didi Index" },
       {
         property: "og:description",
-        content: "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
+        content:
+          "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -51,26 +61,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
-
-async function fetchB3Quote(symbol: string): Promise<number> {
-  const yahooMap: Record<string, string> = {
-    B3_WIN: "%5EBVSP",
-    B3_IBOV: "%5EBVSP",
-    B3_WDO: "BRL%3DX",
-  };
-  const ticker = yahooMap[symbol] ?? `${symbol.replace("B3_", "")}.SA`;
-  const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1m&range=1d`,
-  )}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Falha B3");
-  const data = (await res.json()) as {
-    chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> };
-  };
-  const raw = data.chart?.result?.[0]?.meta?.regularMarketPrice;
-  if (typeof raw !== "number" || Number.isNaN(raw)) throw new Error("Cotação inválida");
-  return symbol === "B3_WDO" ? raw * 1000 : raw;
-}
 
 function Index() {
   const [selectedAsset, setSelectedAsset] = useState("B3_WIN");
@@ -90,19 +80,23 @@ function Index() {
   });
   const [tickCount, setTickCount] = useState(0);
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
+  const [lastQuote, setLastQuote] = useState<MarketQuote | null>(null);
+  const [marketMessage, setMarketMessage] = useState("Consultando a fonte de mercado...");
   const [popup, setPopup] = useState<PopupState | null>(null);
   const [logs, setLogs] = useState<AlertLogEntry[]>([
     {
       id: "init",
       time: "",
       title: "",
-      message: "Selecione na lista ou digite o ativo. Clique no botão Excluir para removê-lo.",
+      message: "Nenhum sinal registrado nesta sessão.",
       side: "INFO",
     },
   ]);
 
   const pricesRef = useRef<number[]>([]);
-  const simPriceRef = useRef(129500);
+  const requestVersionRef = useRef(0);
+  const inFlightRef = useRef<number | null>(null);
+  const lastB3TimestampRef = useRef(0);
   const lastSignalTimeRef = useRef(0);
   const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
@@ -137,7 +131,9 @@ function Index() {
   // Restore saved preferences on client mount
   useEffect(() => {
     try {
-      const savedCustoms = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || "[]") as AssetOption[];
+      const savedCustoms = JSON.parse(
+        localStorage.getItem(STORAGE_KEY_CUSTOM) || "[]",
+      ) as AssetOption[];
       if (Array.isArray(savedCustoms) && savedCustoms.length > 0) {
         setCustomAssets(savedCustoms);
       }
@@ -178,7 +174,9 @@ function Index() {
       .then((data) => {
         if (cancelled) return;
         const pairs: AssetOption[] = data.symbols
-          .filter((s) => s.status === "TRADING" && (s.quoteAsset === "USDT" || s.quoteAsset === "BRL"))
+          .filter(
+            (s) => s.status === "TRADING" && (s.quoteAsset === "USDT" || s.quoteAsset === "BRL"),
+          )
           .map((s) => ({ value: s.symbol, label: `${s.baseAsset} / ${s.quoteAsset} (Binance)` }));
         setCatalog([...B3_ASSETS, ...pairs]);
         setCatalogStatus(`${pairs.length + B3_ASSETS.length} ativos`);
@@ -273,13 +271,13 @@ function Index() {
         const shortName = symbol.replace("B3_", "");
         if (result.signal === "BUY") {
           triggerAlert(
-            `COMPRA CONFIRMADA (${shortName})`,
+            `SINAL DE COMPRA (${shortName})`,
             `Rompimento de Resistência em ${formatted} com Didi Index favorável de Alta (Força: ${result.strengthPct}%)`,
             "BUY",
           );
         } else {
           triggerAlert(
-            `VENDA CONFIRMADA (${shortName})`,
+            `SINAL DE VENDA (${shortName})`,
             `Rompimento de Suporte em ${formatted} com Didi Index favorável de Baixa (Força: ${result.strengthPct}%)`,
             "SELL",
           );
@@ -291,51 +289,72 @@ function Index() {
 
   const fetchPrice = useCallback(async () => {
     const symbol = selectedAssetRef.current;
-
-    if (symbol.startsWith("B3_")) {
-      try {
-        const price = await fetchB3Quote(symbol);
-        setConnStatus({
-          label: symbol === "B3_WIN" || symbol === "B3_WDO" ? "B3 / PROXY" : "B3 AO VIVO",
-          live: true,
-        });
-        processTick(price);
-      } catch {
-        setConnStatus({ label: "SIMULADOR B3", live: false });
-        if (symbol === "B3_WIN") {
-          simPriceRef.current = Math.round((simPriceRef.current + (Math.random() - 0.49) * 80) / 5) * 5;
-        } else if (symbol === "B3_WDO") {
-          simPriceRef.current = Math.round((simPriceRef.current + (Math.random() - 0.49) * 3) * 2) / 2;
-        } else {
-          simPriceRef.current += (Math.random() - 0.49) * (simPriceRef.current * 0.0018);
-        }
-        processTick(simPriceRef.current);
-      }
-      return;
-    }
-
+    const version = requestVersionRef.current;
+    if (inFlightRef.current === version) return;
+    inFlightRef.current = version;
+    const closed = symbol.startsWith("B3_") && isB3Weekend(new Date());
+    if (closed) setConnStatus({ label: "B3 · MERCADO FECHADO", live: false });
     try {
-      const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
-      if (!res.ok) throw new Error("Falha API");
-      const data = (await res.json()) as { price: string };
-      setConnStatus({ label: "AO VIVO", live: true });
-      processTick(Number.parseFloat(data.price));
-    } catch {
-      setConnStatus({ label: "FALLBACK SIM", live: false });
-      const base = symbol === "PEPEUSDT" ? 0.0000125 : symbol === "MUBARAKUSDT" ? 0.085 : 50;
-      if (pricesRef.current.length === 0) simPriceRef.current = base;
-      simPriceRef.current += (Math.random() - 0.5) * (simPriceRef.current * 0.0045);
-      processTick(simPriceRef.current);
+      const quote = await fetchMarketQuote(symbol);
+      if (version !== requestVersionRef.current || symbol !== selectedAssetRef.current) return;
+      setLastQuote(quote);
+      const state = quoteState(symbol, quote, new Date());
+      if (state !== "LIVE") {
+        pricesRef.current = [];
+        lastB3TimestampRef.current = 0;
+        setSnapshot(null);
+        hidePopup();
+        setConnStatus({
+          label: state === "CLOSED" ? "B3 · MERCADO FECHADO" : "COTAÇÃO DEFASADA",
+          live: false,
+        });
+        setMarketMessage(
+          state === "CLOSED"
+            ? "A B3 não negocia aos fins de semana. Última cotação real disponível abaixo; sinais suspensos."
+            : "A fonte retornou uma cotação com mais de 90 segundos. Pode haver atraso ou sessão encerrada; sinais suspensos.",
+        );
+        return;
+      }
+      setConnStatus({
+        label: quote.source === "Binance" ? "BINANCE · AO VIVO" : "B3 · COTAÇÃO RECENTE",
+        live: true,
+      });
+      setMarketMessage(
+        quote.source === "Binance"
+          ? "Mercado cripto · negociação 24 horas. Fonte: Binance."
+          : "Fonte: brapi. O horário da cotação é informado abaixo; a fonte pública pode ter atraso.",
+      );
+      if (quote.source === "brapi" && quote.timestamp === lastB3TimestampRef.current) return;
+      if (quote.source === "brapi") lastB3TimestampRef.current = quote.timestamp;
+      processTick(quote.price);
+    } catch (error) {
+      if (version !== requestVersionRef.current || symbol !== selectedAssetRef.current) return;
+      pricesRef.current = [];
+      lastB3TimestampRef.current = 0;
+      setSnapshot(null);
+      setLastQuote(null);
+      hidePopup();
+      setConnStatus({ label: closed ? "B3 · MERCADO FECHADO" : "SEM COTAÇÃO", live: false });
+      setMarketMessage(
+        `${closed ? "A B3 não negocia aos fins de semana. " : ""}${error instanceof Error ? error.message : "A fonte de mercado está indisponível."}`,
+      );
+    } finally {
+      if (inFlightRef.current === version) inFlightRef.current = null;
     }
-  }, [processTick]);
+  }, [processTick, hidePopup]);
 
   // Reset series when asset changes and start polling loop
   useEffect(() => {
+    requestVersionRef.current += 1;
     pricesRef.current = [];
+    lastB3TimestampRef.current = 0;
+    lastSignalTimeRef.current = 0;
+    setTickCount(0);
     setSnapshot(null);
-    if (selectedAsset === "B3_WIN" || selectedAsset === "B3_IBOV") simPriceRef.current = 129500;
-    else if (selectedAsset === "B3_WDO") simPriceRef.current = 5785.0;
-    else if (selectedAsset.startsWith("B3_")) simPriceRef.current = 35.0;
+    setLastQuote(null);
+    hidePopup();
+    setConnStatus({ label: "CONSULTANDO", live: false });
+    setMarketMessage("Consultando a fonte de mercado...");
 
     try {
       localStorage.setItem(STORAGE_KEY_ASSET, selectedAsset);
@@ -343,7 +362,10 @@ function Index() {
       // ignore
     }
     void fetchPrice();
-  }, [selectedAsset, fetchPrice]);
+    return () => {
+      requestVersionRef.current += 1;
+    };
+  }, [selectedAsset, fetchPrice, hidePopup]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -378,7 +400,10 @@ function Index() {
       const normalized = normalizeSymbol(typedRaw);
       const upperRaw = typedRaw.toUpperCase();
       target = customAssets.find(
-        (a) => a.value === normalized || a.value === upperRaw || a.label.toUpperCase().includes(upperRaw),
+        (a) =>
+          a.value === normalized ||
+          a.value === upperRaw ||
+          a.label.toUpperCase().includes(upperRaw),
       );
     }
     if (!target) {
@@ -464,7 +489,14 @@ function Index() {
 
   const handleToggleWake = async () => {
     const nav = navigator as Navigator & {
-      wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void>; addEventListener: (e: string, cb: () => void) => void }> };
+      wakeLock?: {
+        request: (
+          type: "screen",
+        ) => Promise<{
+          release: () => Promise<void>;
+          addEventListener: (e: string, cb: () => void) => void;
+        }>;
+      };
     };
     if (!nav.wakeLock) {
       setLogs((prev) => [
@@ -498,7 +530,7 @@ function Index() {
     }
   };
 
-  const formattedPrice = snapshot ? formatPrice(snapshot.price, selectedAsset) : "--";
+  const formattedPrice = lastQuote ? formatPrice(lastQuote.price, selectedAsset) : "--";
   const formattedSupport = snapshot ? formatPrice(snapshot.low, selectedAsset) : "--";
   const formattedResist = snapshot ? formatPrice(snapshot.high, selectedAsset) : "--";
 
@@ -517,21 +549,21 @@ function Index() {
             <div className="text-sm font-extrabold">{popup.title}</div>
             <div className="mt-0.5 text-xs opacity-95">{popup.message}</div>
           </div>
-          <button
+          <Button
             type="button"
             onClick={hidePopup}
             aria-label="Fechar alerta"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background/30 text-foreground"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       )}
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-        <header className="flex items-center justify-between">
-          <h1 className="font-display text-lg font-bold tracking-tight sm:text-xl">
-            PulseTrade Alert
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xs font-semibold tracking-wide text-muted-foreground">
+            MONITOR DE MERCADO
           </h1>
           <span
             className={`rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold ${
@@ -540,16 +572,16 @@ function Index() {
           >
             {connStatus.label}
           </span>
-        </header>
+        </div>
+
+        <InvestmentWarning />
 
         <main className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start">
           {/* Main Market & Chart Column (Desktop left, Mobile second) */}
           <section className="order-2 rounded-2xl border border-border bg-card p-3.5 sm:p-4 lg:order-1 lg:col-span-7">
             <div className="text-xs text-muted-foreground">{currentAssetLabel}</div>
             <div className="mt-1 flex items-baseline justify-between gap-2">
-              <div className="font-mono text-3xl font-bold tracking-tight sm:text-4xl">
-                {formattedPrice}
-              </div>
+              <div className="font-mono text-3xl font-bold sm:text-4xl">{formattedPrice}</div>
               <span
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
                   snapshot?.trend === "UP"
@@ -567,6 +599,25 @@ function Index() {
                       ? "LATERAL"
                       : "AGUARDANDO"}
               </span>
+            </div>
+
+            <div
+              role="status"
+              className="mt-3 border-l-2 border-info pl-3 text-xs leading-relaxed text-muted-foreground"
+            >
+              <p>{marketMessage}</p>
+              {lastQuote && (
+                <p className="mt-1 font-mono text-[10px]">
+                  {connStatus.live ? "Consulta / cotação" : "Última cotação"}:{" "}
+                  {new Date(lastQuote.timestamp).toLocaleString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                  })}{" "}
+                  · Brasília · {lastQuote.source}
+                </p>
+              )}
+              {!snapshot && connStatus.live && (
+                <p className="mt-1">Coletando observações reais para calcular os indicadores.</p>
+              )}
             </div>
 
             <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -603,7 +654,7 @@ function Index() {
                 >
                   {snapshot
                     ? `TRIX ${snapshot.trixBullish ? "Alta" : "Baixa"} | Stoch ${snapshot.stochK.toFixed(0)}%`
-                    : "Neutro"}
+                    : "--"}
                 </span>
               </div>
             </div>
@@ -612,7 +663,7 @@ function Index() {
               <div
                 className="h-full bg-gradient-to-r from-bull via-warn to-bear transition-all duration-300"
                 style={{
-                  width: `${snapshot ? Math.min(100, Math.max(4, snapshot.posPct)) : 50}%`,
+                  width: `${snapshot ? Math.min(100, Math.max(4, snapshot.posPct)) : 0}%`,
                 }}
               />
             </div>
@@ -621,7 +672,7 @@ function Index() {
                 Fundo: <strong className="font-mono text-bull">{formattedSupport}</strong>
               </span>
               <span className="font-mono">
-                {snapshot ? `${snapshot.posPct.toFixed(0)}% do canal` : "50%"}
+                {snapshot ? `${snapshot.posPct.toFixed(0)}% do canal` : "--"}
               </span>
               <span>
                 Topo: <strong className="font-mono text-bear">{formattedResist}</strong>
@@ -653,20 +704,20 @@ function Index() {
                     </option>
                   ))}
                 </datalist>
-                <button
+                <Button
                   type="button"
                   onClick={handleAddSymbol}
                   className="rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   + Usar
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={handleRemoveAsset}
                   className="rounded-xl bg-destructive px-3 py-2.5 text-sm font-bold text-destructive-foreground transition-opacity hover:opacity-90"
                 >
                   Excluir
-                </button>
+                </Button>
               </div>
 
               <div className="grid grid-cols-[1fr_auto_1fr] gap-1.5">
@@ -676,7 +727,7 @@ function Index() {
                   onChange={(e) => setSelectedAsset(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-xs text-foreground outline-none sm:text-sm"
                 >
-                  <optgroup label="B3 Futuros e Ações (Tempo Real / Proxy)">
+                  <optgroup label="B3 · disponibilidade conforme a fonte">
                     {B3_ASSETS.map((a) => (
                       <option key={a.value} value={a.value}>
                         {a.label}
@@ -701,12 +752,16 @@ function Index() {
                   )}
                 </select>
 
-                <button
+                <Button
                   type="button"
                   onClick={handleRemoveAsset}
                   disabled={!isCustomSelected}
                   aria-label="Excluir ativo selecionado"
-                  title={isCustomSelected ? `Excluir ${currentAssetLabel}` : "Ativo padrão (não removível)"}
+                  title={
+                    isCustomSelected
+                      ? `Excluir ${currentAssetLabel}`
+                      : "Ativo padrão (não removível)"
+                  }
                   className={`flex items-center justify-center rounded-xl border px-2.5 py-2.5 transition-colors ${
                     isCustomSelected
                       ? "border-bear bg-bear/20 text-bear hover:bg-bear hover:text-bear-foreground"
@@ -714,7 +769,7 @@ function Index() {
                   }`}
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
 
                 <select
                   aria-label="Janela de ticks"
@@ -761,7 +816,7 @@ function Index() {
                   <option value={0}>Pop-up: Fixo</option>
                 </select>
 
-                <button
+                <Button
                   type="button"
                   onClick={handleToggleWake}
                   className={`rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors ${
@@ -771,11 +826,11 @@ function Index() {
                   }`}
                 >
                   {wakeActive ? "Tela: Acesa" : "Tela: Normal"}
-                </button>
+                </Button>
               </div>
 
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button
+                <Button
                   type="button"
                   onClick={handleToggleAlerts}
                   className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
@@ -785,8 +840,8 @@ function Index() {
                   }`}
                 >
                   {alertsEnabled ? "Alertas: ON" : "Alertas: OFF"}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={handleToggleBg}
                   className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
@@ -796,19 +851,19 @@ function Index() {
                   }`}
                 >
                   {bgEnabled ? "2º Plano: ON" : "2º Plano: OFF"}
-                </button>
+                </Button>
               </div>
 
               <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>{catalogStatus}</span>
                 {customAssets.length > 0 && (
-                  <button
+                  <Button
                     type="button"
                     onClick={handleClearCustomAssets}
                     className="font-bold text-bear underline"
                   >
                     Limpar adicionados
-                  </button>
+                  </Button>
                 )}
                 <span className="font-mono">Ticks: {tickCount}</span>
               </div>
@@ -816,7 +871,7 @@ function Index() {
 
             <section className="rounded-2xl border border-border bg-card p-3.5 sm:p-4">
               <h2 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground">
-                SINAIS CONFIRMADOS E HISTÓRICO DE ALERTAS
+                SINAIS E HISTÓRICO DE ALERTAS
               </h2>
               <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-xs lg:max-h-72">
                 {logs.map((entry) => (

@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep market source validation and freshness classification in the browser-safe market module; never feed unavailable, closed or stale quotes to the signal engine, so source failures cannot fabricate trading signals.
+- Use direct official CORS-enabled Binance/brapi endpoints for public market reads; unsupported B3 contracts require a dedicated authorized provider and must never be mapped to substitute instruments.
+- Keep shared navigation, support and risk disclosure in PulseNavigation, with separate company and system content routes, so the menu remains available across pages.

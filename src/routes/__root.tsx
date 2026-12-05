@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { PulseNavigation } from "@/components/PulseNavigation";
 
 function NotFoundComponent() {
   return (
@@ -83,9 +84,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "PulseTrade" },
       { title: "PulseTrade Alert - Mercado Completo & Didi Index" },
-      { name: "description", content: "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis." },
+      {
+        name: "description",
+        content:
+          "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
+      },
       { property: "og:title", content: "PulseTrade Alert - Mercado Completo & Didi Index" },
-      { property: "og:description", content: "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis." },
+      {
+        property: "og:description",
+        content:
+          "Monitoramento em tempo real de B3 e Cripto com Didi Index, TRIX, Estocástico e alertas móveis.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -130,8 +139,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <PulseNavigation />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <footer className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-muted-foreground">
+        © 2026 JPLIMATECH · PulseTrade Alert. Análise técnica, sem sugestão ou recomendação de
+        investimento.
+      </footer>
     </QueryClientProvider>
   );
 }
