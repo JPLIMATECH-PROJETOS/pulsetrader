@@ -142,9 +142,8 @@ function RootComponent() {
       <PulseNavigation />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <footer className="mx-auto max-w-6xl px-4 py-5 text-xs leading-relaxed text-muted-foreground">
-        © 2026 JPLIMATECH · PulseTrade Alert. Análise técnica, sem sugestão ou recomendação de
-        investimento.
+      <footer className="mx-auto max-w-4xl px-4 pt-5 pb-28 text-[10px] leading-relaxed text-muted-foreground">
+        © 2026 JPLIMATECH · PulseTrade Alert
       </footer>
     </QueryClientProvider>
   );

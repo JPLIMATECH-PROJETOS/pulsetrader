@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Trash2, X } from "lucide-react";
+import { Bell, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { PulseCharts } from "@/components/PulseCharts";
 import { Button } from "@/components/ui/button";
-import { InvestmentWarning } from "@/components/PulseNavigation";
+import { PulseAlertPopup } from "@/components/PulseAlertPopup";
 import {
   fetchMarketQuote,
   isB3Weekend,
@@ -490,9 +490,7 @@ function Index() {
   const handleToggleWake = async () => {
     const nav = navigator as Navigator & {
       wakeLock?: {
-        request: (
-          type: "screen",
-        ) => Promise<{
+        request: (type: "screen") => Promise<{
           release: () => Promise<void>;
           addEventListener: (e: string, cb: () => void) => void;
         }>;
@@ -535,371 +533,415 @@ function Index() {
   const formattedResist = snapshot ? formatPrice(snapshot.high, selectedAsset) : "--";
 
   return (
-    <div className="min-h-screen bg-background px-3.5 py-3.5 text-foreground sm:px-6 sm:py-5">
-      {popup && (
-        <div
-          role="alert"
-          className={`animate-pulse-slide-down fixed top-3.5 left-1/2 z-50 flex w-[calc(100%-28px)] max-w-md -translate-x-1/2 items-start justify-between gap-2.5 rounded-2xl border-2 px-4 py-3.5 shadow-2xl ${
-            popup.side === "BUY"
-              ? "border-bull bg-bull-foreground text-foreground"
-              : "border-bear bg-destructive text-destructive-foreground"
-          }`}
-        >
-          <div>
-            <div className="text-sm font-extrabold">{popup.title}</div>
-            <div className="mt-0.5 text-xs opacity-95">{popup.message}</div>
-          </div>
-          <Button
-            type="button"
-            onClick={hidePopup}
-            aria-label="Fechar alerta"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background/30 text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
-
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xs font-semibold tracking-wide text-muted-foreground">
-            MONITOR DE MERCADO
-          </h1>
-          <span
-            className={`rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold ${
-              connStatus.live ? "text-bull" : "text-warn"
-            }`}
-          >
-            {connStatus.label}
-          </span>
-        </div>
-
-        <InvestmentWarning />
-
-        <main className="grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-start">
-          {/* Main Market & Chart Column (Desktop left, Mobile second) */}
-          <section className="order-2 rounded-2xl border border-border bg-card p-3.5 sm:p-4 lg:order-1 lg:col-span-7">
-            <div className="text-xs text-muted-foreground">{currentAssetLabel}</div>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <div className="font-mono text-3xl font-bold sm:text-4xl">{formattedPrice}</div>
-              <span
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                  snapshot?.trend === "UP"
-                    ? "bg-bull/15 text-bull"
-                    : snapshot?.trend === "DOWN"
-                      ? "bg-bear/15 text-bear"
-                      : "bg-warn/15 text-warn"
-                }`}
-              >
-                {snapshot?.trend === "UP"
-                  ? "TENDÊNCIA DE ALTA"
-                  : snapshot?.trend === "DOWN"
-                    ? "TENDÊNCIA DE BAIXA"
-                    : snapshot
-                      ? "LATERAL"
-                      : "AGUARDANDO"}
-              </span>
-            </div>
-
-            <div
-              role="status"
-              className="mt-3 border-l-2 border-info pl-3 text-xs leading-relaxed text-muted-foreground"
+    <div className="monitor-page bg-background text-foreground">
+      {popup && <PulseAlertPopup alert={popup} onClose={hidePopup} />}
+      <main className="mx-auto grid w-full max-w-4xl gap-3 px-3.5 pt-3 sm:gap-4 sm:px-6">
+        <section aria-label="Ativos do mercado" className="border-b border-border pb-3">
+          <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <h1 className="min-w-0 truncate text-[10px] font-semibold tracking-[0.12em] text-muted-foreground">
+              MONITOR DE MERCADO
+            </h1>
+            <span
+              className={`max-w-[210px] shrink-0 rounded-full border border-border bg-surface px-2 py-1 text-[9px] font-bold ${connStatus.live ? "text-bull" : "text-warn"}`}
             >
-              <p>{marketMessage}</p>
-              {lastQuote && (
-                <p className="mt-1 font-mono text-[10px]">
-                  {connStatus.live ? "Consulta / cotação" : "Última cotação"}:{" "}
-                  {new Date(lastQuote.timestamp).toLocaleString("pt-BR", {
-                    timeZone: "America/Sao_Paulo",
-                  })}{" "}
-                  · Brasília · {lastQuote.source}
-                </p>
-              )}
-              {!snapshot && connStatus.live && (
-                <p className="mt-1">Coletando observações reais para calcular os indicadores.</p>
-              )}
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-border bg-background px-2.5 py-2 text-xs">
-                <span className="block text-muted-foreground">Didi Index (3 / 8 / 20)</span>
-                <span
-                  className={`mt-0.5 block font-bold ${
-                    snapshot?.trend === "UP"
-                      ? "text-bull"
-                      : snapshot?.trend === "DOWN"
-                        ? "text-bear"
-                        : "text-warn"
-                  }`}
-                >
-                  {snapshot?.trend === "UP"
-                    ? "Didi Aberto para ALTA"
-                    : snapshot?.trend === "DOWN"
-                      ? "Didi Aberto para BAIXA"
-                      : snapshot
-                        ? "Consolidação / Embolado"
-                        : "Aguardando dados..."}
-                </span>
-              </div>
-              <div className="rounded-lg border border-border bg-background px-2.5 py-2 text-xs">
-                <span className="block text-muted-foreground">TRIX & Estocástico</span>
-                <span
-                  className={`mt-0.5 block font-bold ${
-                    snapshot
-                      ? snapshot.trixBullish
-                        ? "text-bull"
-                        : "text-bear"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {snapshot
-                    ? `TRIX ${snapshot.trixBullish ? "Alta" : "Baixa"} | Stoch ${snapshot.stochK.toFixed(0)}%`
-                    : "--"}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-2.5 mb-1.5 h-2 overflow-hidden rounded-full border border-border bg-background">
+              <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" />
+              {connStatus.label}
+            </span>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-1.5">
+            <input
+              aria-label="Buscar ou adicionar ativo"
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleAddSymbol();
+              }}
+              list="marketSymbolsList"
+              placeholder="Digite o ativo para adicionar..."
+              className="h-9 min-w-0 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none placeholder:text-muted-foreground focus:border-ring"
+            />
+            <datalist id="marketSymbolsList">
+              {catalog.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </datalist>
+            <Button size="sm" onClick={handleAddSymbol} className="h-9 px-2.5 text-[11px]">
+              <Plus className="h-3 w-3" />
+              Usar
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleRemoveAsset}
+              className="h-9 px-2.5 text-[11px]"
+            >
+              Excluir
+            </Button>
+          </div>
+          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[9px] text-muted-foreground">
+            <span className="min-w-0 truncate">{catalogStatus}</span>
+            {customAssets.length > 0 && (
+              <Button
+                variant="link"
+                size="sm"
+                onClick={handleClearCustomAssets}
+                className="h-auto px-0 text-[9px] text-bear"
+              >
+                Limpar adicionados
+              </Button>
+            )}
+          </div>
+          <div className="mt-3 grid gap-2">
+            {[
+              { name: "B3", assets: B3_ASSETS },
+              { name: "CRIPTO", assets: CRYPTO_ASSETS },
+              ...(customAssets.length ? [{ name: "MEUS", assets: customAssets }] : []),
+            ].map((group) => (
               <div
-                className="h-full bg-gradient-to-r from-bull via-warn to-bear transition-all duration-300"
-                style={{
-                  width: `${snapshot ? Math.min(100, Math.max(4, snapshot.posPct)) : 0}%`,
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>
-                Fundo: <strong className="font-mono text-bull">{formattedSupport}</strong>
-              </span>
-              <span className="font-mono">
-                {snapshot ? `${snapshot.posPct.toFixed(0)}% do canal` : "--"}
-              </span>
-              <span>
-                Topo: <strong className="font-mono text-bear">{formattedResist}</strong>
-              </span>
-            </div>
-
-            <PulseCharts snapshot={snapshot} />
-          </section>
-
-          {/* Controls & History Column (Desktop right, Mobile first + third) */}
-          <div className="order-1 flex flex-col gap-3 lg:order-2 lg:col-span-5">
-            <section className="rounded-2xl border border-border bg-card p-3.5 sm:p-4">
-              <div className="mb-2 grid grid-cols-[1fr_auto_auto] gap-1.5">
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleAddSymbol();
-                  }}
-                  list="marketSymbolsList"
-                  placeholder="Digite o ativo para adicionar..."
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
-                />
-                <datalist id="marketSymbolsList">
-                  {catalog.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
+                key={group.name}
+                className="grid grid-cols-[34px_minmax(0,1fr)] items-center gap-1.5"
+              >
+                <span className="text-[8px] tracking-wide text-muted-foreground">{group.name}</span>
+                <div
+                  className="flex min-w-0 gap-1.5 overflow-x-auto pb-1"
+                  aria-label={`Ativos ${group.name}`}
+                >
+                  {group.assets.map((asset) => (
+                    <Button
+                      key={asset.value}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedAsset(asset.value)}
+                      aria-pressed={selectedAsset === asset.value}
+                      className={`h-7 shrink-0 rounded-full px-2.5 text-[10px] ${selectedAsset === asset.value ? "border-bull/40 bg-bull/15 text-bull hover:bg-bull/20" : "bg-surface text-muted-foreground"}`}
+                    >
+                      {asset.value.replace("B3_", "").replace(/USDT$/, "")}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-1.5">
+            <select
+              aria-label="Selecionar ativo"
+              value={selectedAsset}
+              onChange={(e) => setSelectedAsset(e.target.value)}
+              className="h-8 min-w-0 w-full rounded-lg border border-border bg-surface px-2 text-[11px] outline-none focus:border-ring"
+            >
+              <optgroup label="B3 · disponibilidade conforme a fonte">
+                {B3_ASSETS.map((a) => (
+                  <option key={a.value} value={a.value}>
+                    {a.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Cripto · Binance">
+                {CRYPTO_ASSETS.map((a) => (
+                  <option key={a.value} value={a.value}>
+                    {a.label}
+                  </option>
+                ))}
+              </optgroup>
+              {customAssets.length > 0 && (
+                <optgroup label="Meus ativos">
+                  {customAssets.map((a) => (
+                    <option key={a.value} value={a.value}>
+                      {a.label}
                     </option>
                   ))}
-                </datalist>
-                <Button
-                  type="button"
-                  onClick={handleAddSymbol}
-                  className="rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90"
-                >
-                  + Usar
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleRemoveAsset}
-                  className="rounded-xl bg-destructive px-3 py-2.5 text-sm font-bold text-destructive-foreground transition-opacity hover:opacity-90"
-                >
-                  Excluir
-                </Button>
+                </optgroup>
+              )}
+            </select>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleRemoveAsset}
+              disabled={!isCustomSelected}
+              aria-label="Excluir ativo selecionado"
+              title={
+                isCustomSelected ? `Excluir ${currentAssetLabel}` : "Ativo padrão (não removível)"
+              }
+              className="h-8 w-8 border-bear/30 text-bear"
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        </section>
+
+        <section
+          aria-label="Leitura do mercado"
+          className="rounded-lg border border-border bg-surface p-3 sm:p-4"
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+            <div className="min-w-0">
+              <p className="truncate text-[9px] tracking-[0.1em] text-muted-foreground">
+                {selectedAsset.replace("B3_", "")} /{" "}
+                {selectedAsset.startsWith("B3_") ? "B3" : "CRIPTO"}
+              </p>
+              <div className="mt-1 break-words font-mono text-2xl font-bold sm:text-3xl">
+                {formattedPrice}
               </div>
-
-              <div className="grid grid-cols-[1fr_auto_1fr] gap-1.5">
-                <select
-                  aria-label="Selecionar ativo"
-                  value={selectedAsset}
-                  onChange={(e) => setSelectedAsset(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-xs text-foreground outline-none sm:text-sm"
-                >
-                  <optgroup label="B3 · disponibilidade conforme a fonte">
-                    {B3_ASSETS.map((a) => (
-                      <option key={a.value} value={a.value}>
-                        {a.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Cripto Principais (Binance)">
-                    {CRYPTO_ASSETS.map((a) => (
-                      <option key={a.value} value={a.value}>
-                        {a.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  {customAssets.length > 0 && (
-                    <optgroup label="Ativos Adicionados do Mercado">
-                      {customAssets.map((a) => (
-                        <option key={a.value} value={a.value}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-
+            </div>
+            <span
+              className={`shrink-0 rounded-full px-2 py-1 text-[8px] font-bold sm:text-[10px] ${snapshot?.trend === "UP" ? "bg-bull/10 text-bull" : snapshot?.trend === "DOWN" ? "bg-bear/10 text-bear" : "bg-warn/10 text-warn"}`}
+            >
+              {snapshot?.trend === "UP"
+                ? "TENDÊNCIA DE ALTA"
+                : snapshot?.trend === "DOWN"
+                  ? "TENDÊNCIA DE BAIXA"
+                  : snapshot
+                    ? "LATERAL"
+                    : "AGUARDANDO"}
+            </span>
+          </div>
+          <div role="status" className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+            <p>{marketMessage}</p>
+            {lastQuote && (
+              <p className="mt-1 font-mono text-[9px]">
+                {connStatus.live ? "Consulta / cotação" : "Última cotação"}:{" "}
+                {new Date(lastQuote.timestamp).toLocaleString("pt-BR", {
+                  timeZone: "America/Sao_Paulo",
+                })}{" "}
+                · Brasília · {lastQuote.source}
+              </p>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="text-[9px] tracking-[0.12em] text-muted-foreground">
+              JANELA DE TICKS
+            </span>
+            <div
+              className="flex shrink-0 gap-1 rounded-full bg-card p-0.5"
+              role="group"
+              aria-label="Janela de ticks"
+            >
+              {[20, 30, 50].map((value) => (
                 <Button
-                  type="button"
-                  onClick={handleRemoveAsset}
-                  disabled={!isCustomSelected}
-                  aria-label="Excluir ativo selecionado"
-                  title={
-                    isCustomSelected
-                      ? `Excluir ${currentAssetLabel}`
-                      : "Ativo padrão (não removível)"
-                  }
-                  className={`flex items-center justify-center rounded-xl border px-2.5 py-2.5 transition-colors ${
-                    isCustomSelected
-                      ? "border-bear bg-bear/20 text-bear hover:bg-bear hover:text-bear-foreground"
-                      : "cursor-not-allowed border-border bg-card text-muted-foreground opacity-50"
-                  }`}
+                  key={value}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setWindowSize(value)}
+                  aria-label={`Janela: ${value} ticks`}
+                  aria-pressed={windowSize === value}
+                  className={`h-6 rounded-full px-2.5 font-mono text-[10px] ${windowSize === value ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "text-muted-foreground"}`}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  {value}
                 </Button>
+              ))}
+            </div>
+          </div>
+          <div className="relative mt-3 h-1.5 rounded-full bg-gradient-to-r from-bull via-warn to-bear">
+            {snapshot && (
+              <span
+                className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-foreground"
+                style={{ left: `${Math.min(98, Math.max(2, snapshot.posPct))}%` }}
+              />
+            )}
+          </div>
+          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 text-[9px]">
+            <span className="min-w-0 break-words text-bull">
+              Fundo <strong className="font-mono">{formattedSupport}</strong>
+            </span>
+            <span className="font-mono text-muted-foreground">
+              {snapshot ? `${snapshot.posPct.toFixed(0)}%` : "--"}
+            </span>
+            <span className="min-w-0 break-words text-right text-bear">
+              Topo <strong className="font-mono">{formattedResist}</strong>
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 divide-x divide-border border-y border-border py-3">
+            <div className="min-w-0 pr-3">
+              <h2 className="text-[9px] tracking-[0.12em] text-muted-foreground">
+                DIDI 3 / 8 / 20
+              </h2>
+              <p
+                className={`mt-1 text-xs font-semibold ${snapshot?.trend === "UP" ? "text-bull" : snapshot?.trend === "DOWN" ? "text-bear" : "text-muted-foreground"}`}
+              >
+                {snapshot?.trend === "UP"
+                  ? "Aberto para ALTA"
+                  : snapshot?.trend === "DOWN"
+                    ? "Aberto para BAIXA"
+                    : snapshot
+                      ? "Consolidação"
+                      : "Aguardando dados"}
+              </p>
+              <p className="mt-1 font-mono text-[9px] text-muted-foreground">
+                {snapshot
+                  ? `${snapshot.didiShort.toFixed(2)} / ${snapshot.didiLong.toFixed(2)}`
+                  : "-- / --"}
+              </p>
+            </div>
+            <div className="min-w-0 pl-3">
+              <h2 className="text-[9px] tracking-[0.12em] text-muted-foreground">
+                TRIX + ESTOCÁSTICO
+              </h2>
+              <p
+                className={`mt-1 text-xs font-semibold ${snapshot ? (snapshot.trixBullish ? "text-bull" : "text-bear") : "text-muted-foreground"}`}
+              >
+                {snapshot ? `TRIX ${snapshot.trixBullish ? "Alta" : "Baixa"}` : "Aguardando dados"}
+              </p>
+              <p className="mt-1 font-mono text-[9px] text-muted-foreground">
+                Stoch {snapshot ? `${snapshot.stochK.toFixed(0)}%` : "--"}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] text-[9px]">
+            <span className="tracking-[0.12em] text-muted-foreground">FORÇA DO SINAL</span>
+            <span className="font-mono">{snapshot ? `${snapshot.strengthPct}%` : "--"}</span>
+          </div>
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-card">
+            <div
+              className="h-full rounded-full bg-info"
+              style={{ width: `${snapshot?.strengthPct ?? 0}%` }}
+            />
+          </div>
+        </section>
 
-                <select
-                  aria-label="Janela de ticks"
-                  value={windowSize}
-                  onChange={(e) => setWindowSize(Number(e.target.value))}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2.5 text-xs text-foreground outline-none sm:text-sm"
-                >
-                  <option value={20}>Janela: 20 ticks (Curto)</option>
-                  <option value={30}>Janela: 30 ticks (Médio)</option>
-                  <option value={50}>Janela: 50 ticks (Longo)</option>
-                </select>
+        <PulseCharts snapshot={snapshot} />
+
+        <section
+          aria-label="Histórico de sinais"
+          className="rounded-lg border border-border bg-surface p-3 sm:p-4"
+        >
+          <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <h2 className="min-w-0 text-[9px] tracking-[0.12em] text-muted-foreground">
+              SINAIS DE COMPRA E VENDA
+            </h2>
+            <span className="font-mono text-[10px] text-muted-foreground">
+              {logs.filter((entry) => entry.side !== "INFO").length}
+            </span>
+          </div>
+          <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+            {logs.map((entry) => (
+              <div
+                key={entry.id}
+                className={`rounded-lg border-l-2 bg-card/40 px-3 py-2 text-[10px] ${entry.side === "BUY" ? "border-bull" : entry.side === "SELL" ? "border-bear" : "border-border"}`}
+              >
+                {entry.title && (
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <strong
+                      className={`min-w-0 ${entry.side === "BUY" ? "text-bull" : entry.side === "SELL" ? "text-bear" : "text-info"}`}
+                    >
+                      {entry.title}
+                    </strong>
+                    <time className="shrink-0 font-mono text-[9px] text-muted-foreground">
+                      {entry.time}
+                    </time>
+                  </div>
+                )}
+                <p className="mt-0.5 leading-relaxed text-muted-foreground">{entry.message}</p>
               </div>
+            ))}
+          </div>
+        </section>
 
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
-                <select
-                  aria-label="Ciclo de atualização"
-                  value={intervalMs}
-                  onChange={(e) => setIntervalMs(Number(e.target.value))}
-                  className="w-full rounded-xl border border-border bg-background px-2 py-2.5 text-xs text-foreground outline-none"
+        <section
+          aria-label="Configurações dos alertas"
+          className="grid gap-3 border-t border-border pt-3"
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="text-[9px] tracking-[0.12em] text-muted-foreground">CICLO</span>
+            <div
+              className="flex gap-1 rounded-full bg-surface p-0.5"
+              role="group"
+              aria-label="Ciclo de atualização"
+            >
+              {[2500, 5000, 10000].map((value) => (
+                <Button
+                  key={value}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIntervalMs(value)}
+                  aria-pressed={intervalMs === value}
+                  aria-label={`Ciclo: ${value / 1000}s`}
+                  className={`h-7 rounded-full px-3 font-mono text-[10px] ${intervalMs === value ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "text-muted-foreground"}`}
                 >
-                  <option value={2500}>Ciclo: 2.5s</option>
-                  <option value={5000}>Ciclo: 5s</option>
-                  <option value={10000}>Ciclo: 10s</option>
-                </select>
-
-                <select
-                  aria-label="Duração do pop-up"
-                  value={popupDuration}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    setPopupDuration(val);
+                  {value / 1000}s
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-2">
+            <span className="text-[9px] tracking-[0.12em] text-muted-foreground">POP-UP</span>
+            <div
+              className="flex min-w-0 flex-wrap justify-end gap-1"
+              role="group"
+              aria-label="Duração do pop-up"
+            >
+              {[3000, 5000, 8000, 12000, 0].map((value) => (
+                <Button
+                  key={value}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPopupDuration(value);
                     try {
-                      localStorage.setItem(STORAGE_KEY_POPUP, String(val));
+                      localStorage.setItem(STORAGE_KEY_POPUP, String(value));
                     } catch {
-                      // ignore
+                      /* Storage can be unavailable. */
                     }
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-2 py-2.5 text-xs text-foreground outline-none"
+                  aria-pressed={popupDuration === value}
+                  aria-label={`Pop-up: ${value === 0 ? "Fixo" : `${value / 1000}s`}`}
+                  className={`h-7 rounded-full bg-surface px-3 font-mono text-[10px] ${popupDuration === value ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "text-muted-foreground"}`}
                 >
-                  <option value={3000}>Pop-up: 3s</option>
-                  <option value={5000}>Pop-up: 5s</option>
-                  <option value={8000}>Pop-up: 8s</option>
-                  <option value={12000}>Pop-up: 12s</option>
-                  <option value={0}>Pop-up: Fixo</option>
-                </select>
-
-                <Button
-                  type="button"
-                  onClick={handleToggleWake}
-                  className={`rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors ${
-                    wakeActive
-                      ? "border-bull bg-bull/15 text-bull"
-                      : "border-border bg-background text-foreground"
-                  }`}
-                >
-                  {wakeActive ? "Tela: Acesa" : "Tela: Normal"}
+                  {value === 0 ? "Fixo" : `${value / 1000}s`}
                 </Button>
-              </div>
-
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  onClick={handleToggleAlerts}
-                  className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
-                    alertsEnabled
-                      ? "border-bull bg-bull text-bull-foreground"
-                      : "border-border bg-secondary text-secondary-foreground"
-                  }`}
-                >
-                  {alertsEnabled ? "Alertas: ON" : "Alertas: OFF"}
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleToggleBg}
-                  className={`rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
-                    bgEnabled
-                      ? "border-bg-mode bg-bg-mode text-bg-mode-foreground"
-                      : "border-border bg-background text-foreground"
-                  }`}
-                >
-                  {bgEnabled ? "2º Plano: ON" : "2º Plano: OFF"}
-                </Button>
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{catalogStatus}</span>
-                {customAssets.length > 0 && (
-                  <Button
-                    type="button"
-                    onClick={handleClearCustomAssets}
-                    className="font-bold text-bear underline"
-                  >
-                    Limpar adicionados
-                  </Button>
-                )}
-                <span className="font-mono">Ticks: {tickCount}</span>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-border bg-card p-3.5 sm:p-4">
-              <h2 className="mb-2 text-xs font-bold tracking-wide text-muted-foreground">
-                SINAIS E HISTÓRICO DE ALERTAS
-              </h2>
-              <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-xs lg:max-h-72">
-                {logs.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className={`rounded-lg border-l-4 px-3 py-2 ${
-                      entry.side === "BUY"
-                        ? "border-bull bg-bull/15 text-bull"
-                        : entry.side === "SELL"
-                          ? "border-bear bg-bear/15 text-bear"
-                          : "border-info bg-background text-foreground"
-                    }`}
-                  >
-                    {entry.title && (
-                      <div className="font-bold">
-                        {entry.time ? `[${entry.time}] ` : ""}
-                        {entry.title}
-                      </div>
-                    )}
-                    <div>{entry.message}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
+              ))}
+            </div>
           </div>
-        </main>
+        </section>
+      </main>
+      <div className="monitor-dock fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md">
+        <div className="mx-auto max-w-4xl px-3.5 pt-2 sm:px-6">
+          <div
+            className="grid grid-cols-3 gap-2"
+            role="group"
+            aria-label="Controles fixos do monitor"
+          >
+            <Button
+              variant="outline"
+              onClick={handleToggleAlerts}
+              aria-pressed={alertsEnabled}
+              aria-label={`Alertas: ${alertsEnabled ? "ON" : "OFF"}`}
+              className={`h-16 min-w-0 flex-col gap-1 rounded-lg px-1 ${alertsEnabled ? "border-bull/40 bg-bull/10 text-bull hover:bg-bull/15" : "bg-surface text-muted-foreground"}`}
+            >
+              <Bell className="h-4 w-4 shrink-0" />
+              <span className="text-[9px] tracking-[0.1em]">ALERTAS</span>
+              <span className="font-mono text-[8px]">{alertsEnabled ? "ON" : "OFF"}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleToggleBg}
+              aria-pressed={bgEnabled}
+              aria-label={`2º Plano: ${bgEnabled ? "ON" : "OFF"}`}
+              className={`h-16 min-w-0 flex-col gap-1 rounded-lg px-1 ${bgEnabled ? "border-info/40 bg-info/10 text-info hover:bg-info/15" : "bg-surface text-muted-foreground"}`}
+            >
+              <Moon className="h-4 w-4 shrink-0" />
+              <span className="text-[9px] tracking-[0.1em]">2º PLANO</span>
+              <span className="font-mono text-[8px]">{bgEnabled ? "ON" : "OFF"}</span>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleToggleWake}
+              aria-pressed={wakeActive}
+              aria-label={`Tela: ${wakeActive ? "Acesa" : "Normal"}`}
+              className={`h-16 min-w-0 flex-col gap-1 rounded-lg px-1 ${wakeActive ? "border-warn/40 bg-warn/10 text-warn hover:bg-warn/15" : "bg-surface text-muted-foreground"}`}
+            >
+              <Sun className="h-4 w-4 shrink-0" />
+              <span className="text-[9px] tracking-[0.1em]">TELA</span>
+              <span className="font-mono text-[8px]">{wakeActive ? "ON" : "OFF"}</span>
+            </Button>
+          </div>
+          <p className="py-1.5 text-center font-mono text-[9px] text-muted-foreground">
+            {tickCount} ticks monitorados
+          </p>
+        </div>
       </div>
-
       <audio ref={silentAudioRef} loop playsInline />
     </div>
   );

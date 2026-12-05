@@ -92,6 +92,9 @@
   --background: oklch(0.15 0.009 260);
   --surface: oklch(0.17 0.012 260);
   --overlay: oklch(0.08 0.005 260 / 80%);
+  --chart-area-top: oklch(0.65 0.05 245 / 25%);
+  --chart-area-bottom: oklch(0.65 0.05 245 / 0%);
+  --monitor-dock-height: calc(100px + env(safe-area-inset-bottom, 0px));
   --foreground: oklch(0.98 0.005 247.8);
   --card: oklch(0.2 0.012 260);
   --card-foreground: oklch(0.98 0.005 247.8);
@@ -196,6 +199,14 @@
 
 .animate-pulse-slide-down {
   animation: pulseSlideDown 0.25s ease-out;
+}
+
+.monitor-page {
+  padding-bottom: var(--monitor-dock-height);
+}
+
+.monitor-dock {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {

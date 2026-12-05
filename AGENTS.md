@@ -32,3 +32,5 @@ use the editor.
 - Keep market source validation and freshness classification in the browser-safe market module; never feed unavailable, closed or stale quotes to the signal engine, so source failures cannot fabricate trading signals.
 - Use direct official CORS-enabled Binance/brapi endpoints for public market reads; unsupported B3 contracts require a dedicated authorized provider and must never be mapped to substitute instruments.
 - Keep shared navigation, support and risk disclosure in PulseNavigation, with separate company and system content routes, so the menu remains available across pages.
+- Render monitor action controls in a fixed, safe-area-aware bottom dock and reserve its height below scrolling content; the controls must remain reachable without obscuring charts or settings.
+- Keep alert popup presentation in PulseAlertPopup and reuse the compact information disclaimer there; market polling and signal rules stay in the existing route and market module.

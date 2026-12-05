@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Activity, ChevronRight, Info, Mail, Menu, MessageCircle, ShieldAlert } from "lucide-react";
+import { Activity, ChevronRight, Info, Mail, Menu, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -41,14 +41,23 @@ export function SupportLinks() {
   );
 }
 
-export function InvestmentWarning() {
+export function InvestmentWarning({ compact = false }: { compact?: boolean }) {
+  if (compact) {
+    return (
+      <p className="mt-3 border-t border-border pt-3 text-[11px] leading-relaxed text-muted-foreground">
+        Um apoio para sua análise: este sinal não é uma recomendação de investimento. Avalie com
+        calma e cuide da sua gestão de risco.
+      </p>
+    );
+  }
   return (
-    <div className="flex gap-3 rounded-lg border border-warn/30 bg-warn/10 p-4 text-xs leading-relaxed">
-      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
-      <div>
-        <strong className="mb-1 block text-warn">AVISO DE RISCO</strong>Os sinais de compra e venda
-        são leituras técnicas, não uma sugestão ou recomendação de investimento. Decida com sua
-        própria análise e gestão de risco. Operações no mercado financeiro podem causar perdas.
+    <div className="flex gap-3 rounded-lg border border-info/20 bg-info/5 p-4 text-xs leading-relaxed">
+      <Info className="mt-0.5 h-5 w-5 shrink-0 text-info" />
+      <div className="min-w-0">
+        <strong className="mb-1 block text-info">Um apoio para sua análise</strong>Os sinais são
+        leituras técnicas para acompanhar o mercado, não uma recomendação de investimento. Avalie
+        cada decisão com sua própria análise e gestão de risco. O mercado envolve riscos, e os
+        resultados não são garantidos.
       </div>
     </div>
   );
@@ -58,12 +67,12 @@ export function PulseNavigation() {
   const [open, setOpen] = useState(false);
   return (
     <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3.5 py-4 sm:px-6">
+      <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3.5 py-2.5 sm:flex sm:justify-between sm:px-6">
         <Link to="/" className="flex min-w-0 items-center gap-3">
-          <Activity className="h-7 w-7 shrink-0 text-bull" />
-          <div>
-            <span className="block font-display text-lg font-bold">PulseTrade Alert</span>
-            <span className="block text-[10px] tracking-[0.16em] text-muted-foreground">
+          <Activity className="h-6 w-6 shrink-0 text-bull" />
+          <div className="min-w-0">
+            <span className="block truncate font-display text-sm font-bold">PulseTrade Alert</span>
+            <span className="block truncate text-[9px] tracking-[0.16em] text-muted-foreground">
               JPLIMATECH · SETUP DIDI
             </span>
           </div>
