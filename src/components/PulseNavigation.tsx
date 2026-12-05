@@ -73,7 +73,7 @@ export function PulseNavigation() {
           <div className="min-w-0">
             <span className="block truncate font-display text-sm font-bold">PulseTrade Alert</span>
             <span className="block truncate text-[9px] tracking-[0.16em] text-muted-foreground">
-              JPLIMATECH · SETUP DIDI
+              JPLIMATECH
             </span>
           </div>
         </Link>
@@ -92,7 +92,7 @@ export function PulseNavigation() {
             <SheetHeader className="border-b border-border pb-5 text-left">
               <SheetTitle className="font-display">PulseTrade Alert</SheetTitle>
               <SheetDescription className="text-[10px] tracking-[0.16em]">
-                SETUP DIDI
+                JPLIMATECH
               </SheetDescription>
             </SheetHeader>
             <nav aria-label="Empresa e sistema" className="grid gap-3 pt-4">
