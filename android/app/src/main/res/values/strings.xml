@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PulseTradeAlert</string>
+    <string name="title_activity_main">PulseTradeAlert</string>
+    <string name="package_name">com.jplimatech.pulsetradealert</string>
+    <string name="custom_url_scheme">com.jplimatech.pulsetradealert</string>
+</resources>

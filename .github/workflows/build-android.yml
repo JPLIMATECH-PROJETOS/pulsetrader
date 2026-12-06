@@ -1,0 +1,52 @@
+﻿name: Gerar AAB Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Instalar dependencias e sincronizar Capacitor
+        run: |
+          npm install
+          mkdir -p dist
+          if [ ! -f dist/index.html ]; then
+            echo '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>PulseTrade Alert</title></head><body>Carregando...</body></html>' > dist/index.html
+          fi
+          npx cap sync android
+
+      - name: Compilar Android App Bundle (.aab)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease
+
+      - name: Gerar chave e assinar o AAB
+        run: |
+          keytool -genkeypair -v -keystore release.keystore -alias mykey -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=PulseTradeAlert, OU=Mobile, O=JPLIMATECH, L=RioDeJaneiro, S=RJ, C=BR"
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 -keystore release.keystore -storepass 123456 -keypass 123456 android/app/build/outputs/bundle/release/app-release.aab mykey
+
+      - name: Disponibilizar AAB e Chave para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-play-store
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            release.keystore
